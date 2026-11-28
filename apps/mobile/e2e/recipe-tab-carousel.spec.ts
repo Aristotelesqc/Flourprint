@@ -123,16 +123,21 @@ for (const english of [false, true]) {
     });
   }
 
-  for (const large of [false, true]) {
-    test(`the tab strip shares finger tracking, springback and section commits${large ? ' at 130%' : ''}${suffix}`, async ({
+  for (const size of ['standard', 'large text', '125% CSS zoom']) {
+    test(`the tab strip shares finger tracking, springback and section commits (${size})${suffix}`, async ({
       page,
     }) => {
       await open(page);
-      if (large) {
+      if (size === 'large text') {
         await page.setViewportSize({ width: 360, height: 900 });
         await page.addStyleTag({ content: 'html,body { font-size:20.8px !important }' });
       }
       const strip = routed(page).getByRole('tablist');
+      if (size === '125% CSS zoom') {
+        await strip.evaluate((node) => {
+          node.style.zoom = '1.25';
+        });
+      }
       const row = await bounds(strip);
       const root = await bounds(carousel(page));
       const track = carousel(page).locator(':scope > div');
@@ -148,7 +153,20 @@ for (const english of [false, true]) {
         });
       const offset = () =>
         track.evaluate((node) => new DOMMatrixReadOnly(getComputedStyle(node).transform).m41);
+      const expectAligned = async (index: number) => {
+        await expect
+          .poll(async () => {
+            const selected = await bounds(tabs(page).nth(index));
+            const line = await bounds(indicator);
+            return Math.max(
+              Math.abs(line.x - selected.x),
+              Math.abs(line.x + line.width - selected.x - selected.width),
+            );
+          })
+          .toBeLessThanOrEqual(1);
+      };
       try {
+        await expectAligned(0);
         await send('touchStart', startX);
         await send('touchMove', startX - 60);
         await expect.poll(offset).toBeCloseTo(-60, 0);
@@ -167,11 +185,13 @@ for (const english of [false, true]) {
         await send('touchEnd', 0);
         await expect(tabs(page).nth(0)).toHaveAttribute('aria-selected', 'true');
         await expect.poll(offset).toBeCloseTo(0, 0);
+        await expectAligned(0);
         await send('touchStart', startX);
         await send('touchMove', startX - root.width * 0.65);
         await send('touchEnd', 0);
         await expect(tabs(page).nth(1)).toHaveAttribute('aria-selected', 'true');
         await expect.poll(offset).toBeCloseTo(-root.width, 0);
+        await expectAligned(1);
         const selected = await bounds(tabs(page).nth(1));
         expect(selected.x).toBeGreaterThanOrEqual(row.x - 1);
         expect(selected.x + selected.width).toBeLessThanOrEqual(row.x + row.width + 1);
