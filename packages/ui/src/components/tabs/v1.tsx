@@ -68,12 +68,19 @@ export const Tabs = ({
     const strip = stripRef.current;
     if (!strip) return;
     const stripRect = strip.getBoundingClientRect();
+    const zoom = strip.currentCSSZoom;
     const map = new Map<string, { left: number; width: number }>();
     for (const [id, button] of tabRefs.current.entries()) {
-      const r = button.getBoundingClientRect();
+      // The indicator transform uses local CSS pixels, while viewport rects include CSS zoom.
+      // Older engines can still measure in the positioned strip's local layout coordinates.
+      if (zoom === undefined) {
+        map.set(id, { left: button.offsetLeft, width: button.offsetWidth });
+        continue;
+      }
+      const rect = button.getBoundingClientRect();
       map.set(id, {
-        left: r.left - stripRect.left + strip.scrollLeft,
-        width: r.width,
+        left: (rect.left - stripRect.left) / zoom + strip.scrollLeft,
+        width: rect.width / zoom,
       });
     }
     tabGeometryRef.current = map;
