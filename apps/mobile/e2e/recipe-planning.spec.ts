@@ -185,6 +185,40 @@ for (const english of [false, true]) {
     await showPlanning(page);
     await expect(total).toContainText(english ? 'Mix' : 'Pétrissage');
     await expect(total).not.toContainText(/\+|20 h 10 min/);
+
+    const target = view.getByRole('combobox', {
+      name: english ? /^Ready at the end of/ : /^Prêt à la fin de/,
+    });
+    const date = '2026-11-05T14:00';
+    const refusalText = english
+      ? 'The end of the selected step depends on steps without a duration.'
+      : 'La fin de l’étape choisie dépend d’étapes sans durée.';
+    const refusal = view.getByRole('alert').filter({ hasText: refusalText });
+    await expect(target).toHaveValue('bake');
+    await when.fill(date);
+    await expect(refusal).toHaveCount(1);
+    await expect(refusal).toBeVisible();
+    await expect(target).toHaveAttribute('aria-invalid', 'true');
+    await expect(target).toHaveAccessibleDescription(refusalText);
+    await expect(total).toContainText(english ? 'Mix' : 'Pétrissage');
+    const poolishWindow = view.getByTestId('planning-window-component:poolish');
+    await expect(poolishWindow).toContainText('+12 h');
+    await scheduleDetails(page).click();
+    const poolishTime = view.getByTestId('planning-step-time-poolish');
+    await expect(poolishTime).toHaveText(/^\+0 min\s*–\s*\+12 h$/);
+
+    await target.selectOption('poolish');
+    await expect(when).toHaveValue(date);
+    await expect(refusal).toHaveCount(0);
+    await expect(target).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(target).not.toHaveAttribute('aria-describedby', /.+/);
+    await expect(poolishTime).toContainText(english ? /02:00\s*PM/i : /14:00/);
+
+    await target.selectOption('bake');
+    await expect(refusal).toBeVisible();
+    await when.fill('');
+    await expect(refusal).toHaveCount(0);
+    await expect(poolishTime).toHaveText(/^\+0 min\s*–\s*\+12 h$/);
   });
 
   test(`Planning displays generated times and keeps time, target and scroll across tabs${suffix}`, async ({

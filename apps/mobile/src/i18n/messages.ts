@@ -1159,6 +1159,8 @@ export const en = {
     'The other ingredients already bring more water than this hydration.',
   'error.IncompatibleConstraint.allocation':
     'A preparation uses this ingredient: remove it there first.',
+  'error.IncompatibleConstraint.mode.target':
+    'The end of the selected step depends on steps without a duration.',
   'recipes.card.durationAtLeast': '≥ {duration}',
   'recipe.retryStart': 'The previous start was not confirmed: it is sent again exactly as it was.',
   'check.intro': 'Points to fix block saving and baking; the others are advice.',
@@ -2583,6 +2585,8 @@ export const fr: Catalog = {
     'Les autres ingrédients apportent déjà plus d’eau que cette hydratation.',
   'error.IncompatibleConstraint.allocation':
     'Une préparation utilise cet ingrédient : le retirer d’abord de la préparation.',
+  'error.IncompatibleConstraint.mode.target':
+    'La fin de l’étape choisie dépend d’étapes sans durée.',
   'recipes.card.durationAtLeast': '≥ {duration}',
   'recipe.retryStart': 'Le démarrage précédent n’a pas été confirmé : il est renvoyé tel quel.',
   'check.intro':

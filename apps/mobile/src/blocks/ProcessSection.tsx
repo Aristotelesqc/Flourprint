@@ -1,5 +1,5 @@
 import { IonButton } from '@ionic/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
   anchorTimeline,
   projectProcess,
@@ -8,6 +8,7 @@ import {
   type Formula,
   type Instant,
   type Process,
+  type ProcessError,
   type ProjectedStep,
   type ProcessStep,
   type ProjectionMode,
@@ -113,6 +114,7 @@ export const ProcessSection = ({
   const temperature = useTemperature();
   const formatOven = (celsius: number) => temperature.format(celsius, 'oven');
   const services = useServices();
+  const errorId = useId();
   const [modeKind, setModeKind] = useState<ProjectionMode['kind']>('startAt');
   const [startSource, setStartSource] = useState<StartSource>('relative');
   const [now, setNow] = useState(() => services.clock.now());
@@ -166,13 +168,23 @@ export const ProcessSection = ({
       timeline.ok && mode && projection?.ok ? anchorTimeline(timeline.value, mode) : undefined,
     [timeline, mode, projection],
   );
-  const activeResult = projection ?? timeline;
+  const clockProjection = projection?.ok && anchored?.ok ? projection.value : undefined;
+  const processError: ProcessError | undefined = !timeline.ok
+    ? timeline.error
+    : projection && !projection.ok
+      ? projection.error
+      : anchored && !anchored.ok
+        ? anchored.error
+        : undefined;
+  const targetInvalid =
+    processError?.code === 'IncompatibleConstraint' &&
+    processError.details?.field === 'mode.target';
 
   const planned: Planned[] = process.steps
     .map((step, index) => {
-      const p = projection?.ok ? projection.value.steps[step.id] : undefined;
-      const r = projection ? undefined : timingById.get(step.id);
-      const sortAt = projection
+      const p = clockProjection ? clockProjection.steps[step.id] : undefined;
+      const r = clockProjection ? undefined : timingById.get(step.id);
+      const sortAt = clockProjection
         ? p?.start
           ? Date.parse(p.start)
           : Infinity
@@ -189,7 +201,7 @@ export const ProcessSection = ({
     })
     .sort((a, b) => a.sortAt - b.sortAt || a.index - b.index);
   const groups: { key: string; label: string; steps: Planned[] }[] = [];
-  if (projection) {
+  if (clockProjection) {
     for (const item of planned) {
       const start = item.planned?.start;
       const key = start ? localDayKey(start) : 'unknown';
@@ -203,8 +215,8 @@ export const ProcessSection = ({
   }
 
   const first = planned[0];
-  const targetEnd = target && projection?.ok ? projection.value.steps[target.id]?.end : undefined;
-  const summary = projection?.ok
+  const targetEnd = target && clockProjection ? clockProjection.steps[target.id]?.end : undefined;
+  const summary = clockProjection
     ? modeKind === 'readyBy'
       ? first?.planned?.start &&
         t('process.summary.readyBy', {
@@ -276,6 +288,7 @@ export const ProcessSection = ({
               className="fp-field h-12 w-full min-w-0 max-w-full rounded-[10px] border-[1.5px] border-field bg-field-bg px-3 text-ink sm:w-auto sm:max-w-[60%]"
               value={target?.id}
               onChange={(e) => setTargetId(e.target.value)}
+              {...(targetInvalid ? { 'aria-invalid': true, 'aria-describedby': errorId } : {})}
             >
               {process.steps.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -285,9 +298,9 @@ export const ProcessSection = ({
             </select>
           </label>
         )}
-        {!activeResult.ok && (
-          <p role="alert" className="m-0 text-alert">
-            {error(activeResult.error)}
+        {processError && (
+          <p id={errorId} role="alert" className="m-0 text-alert">
+            {error(processError)}
           </p>
         )}
         {summary && (
@@ -298,16 +311,14 @@ export const ProcessSection = ({
         )}
       </Card>
 
-      {timeline.ok &&
-        timeline.value.steps.length > 0 &&
-        (!mode || (projection?.ok && anchored?.ok)) && (
-          <PlanningWindows
-            formula={formula}
-            process={process}
-            timeline={timeline.value}
-            {...(anchored?.ok ? { anchored: anchored.value } : {})}
-          />
-        )}
+      {timeline.ok && timeline.value.steps.length > 0 && (
+        <PlanningWindows
+          formula={formula}
+          process={process}
+          timeline={timeline.value}
+          {...(anchored?.ok ? { anchored: anchored.value } : {})}
+        />
+      )}
 
       {groups.length > 0 && (
         <Ui
@@ -323,7 +334,7 @@ export const ProcessSection = ({
                 <Rows>
                   {group.steps.map(({ step, planned: p, relative: r }) => {
                     const isLinearPrev = isImmediatelyPreceding(step, process.steps);
-                    const unknownAfter = projection
+                    const unknownAfter = clockProjection
                       ? (p?.unknownAfter ?? [])
                       : r?.timing.status === 'unknown'
                         ? r.timing.unknownAfter
@@ -336,7 +347,7 @@ export const ProcessSection = ({
                         ? [t('process.unknown', { steps: unknownAfter.map(nameOf).join(', ') })]
                         : []),
                     ];
-                    const timeRange = projection
+                    const timeRange = clockProjection
                       ? formatStepTimeRange(p, locale)
                       : formatRelativeTimeRange(r);
                     const durationText =
@@ -447,7 +458,11 @@ export const ProcessSection = ({
           <IonButton expand="block" size="large" onClick={() => onOpenBake(activeBakeId)}>
             {t('process.openBake')}
           </IonButton>
-          <IonButton fill="clear" disabled={!canStart || !activeResult.ok} onClick={onStart}>
+          <IonButton
+            fill="clear"
+            disabled={!canStart || processError !== undefined}
+            onClick={onStart}
+          >
             {t('process.startAnother')}
           </IonButton>
         </>
