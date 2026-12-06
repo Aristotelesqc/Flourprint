@@ -31,8 +31,10 @@ versus intended behavior, and a suggested correction. Separate demonstrated defe
 tradeoffs and hypotheses. "No findings" is valid; do not require an arbitrary number of problems.
 In headless reviews and audits (`--mode plan`), state explicitly in the prompt: "Use built-in file
 read and search tools only (`read_file`, `grep_search`, `find_by_name`); do not run terminal
-commands or call MCP tools." Headless print mode auto-denies shell and MCP tool calls and can end
-the turn with an empty response or timeout (#194).
+commands or call MCP tools." Depending on the permission setting, print mode either denies shell
+and MCP tool calls, which can end the turn with an empty response or timeout (#194), or runs
+commands in the terminal sandbox without a prompt
+([Terminal execution](cli.md#terminal-execution-and-the-sandbox)).
 
 For independent reviewers, supply shared primary evidence but avoid planting earlier reviewers'
 conclusions. Typical complementary focuses for Flourprint are domain/contracts, persistence/history,
@@ -92,8 +94,9 @@ conventions that made the runs succeed, not permission settings.
   hitting a filesystem denial. Do not switch implementation tasks to partial-excerpt snapshot
   prompts: the delegate can open the real repository files in `--mode accept-edits`, whereas
   partial excerpts cause it to invent non-existent fields.
-- **No commands, no MCP tools.** Headless runs auto-deny terminal commands and MCP tool calls:
-  a run that tries one ends with an empty response and no edit (#194). Say
+- **No commands, no MCP tools.** A headless run whose command or MCP call is denied can end with
+  an empty response and no edit (#194); under `proceed-in-sandbox` the command runs instead, in
+  the sandbox ([Terminal execution](cli.md#terminal-execution-and-the-sandbox)). Say
   so in the brief ("do not run commands or call MCP tools; use file read, search and edit tools;
   the caller runs the checks"). The caller runs
   `pnpm check`, the builds and Playwright, then sends the exact failures back through

@@ -6,8 +6,12 @@ headless launcher; it does not replace successful source/research runs with inte
 
 ## Diagnose two separate prerequisites
 
-1. **Permission:** a print/headless run can auto-deny a tool because no confirmation UI is
-   attached. This is not evidence of a firewall, lost login or an unreachable website.
+1. **Permission:** a print/headless run can deny a tool that needs a confirmation, because no
+   confirmation UI is attached. This is not evidence of a firewall, lost login or an unreachable
+   website. Print mode is not tool-free, though: sandboxed terminal commands can run without a
+   prompt (see [Terminal execution](cli.md#terminal-execution-and-the-sandbox)). Separate three
+   causes: a sandbox denial inside the command output, a permission denial of the tool call, and
+   the model declining under host or user instructions.
 2. **Capability:** successful `read_url_content` retrieves text; it cannot click through a
    running app. Inspect the exposed browser tools and `agy mcp list`. This installation had no
    browser MCP until one was explicitly registered. Do not assume `browser_subagent` exists.
@@ -44,6 +48,15 @@ agy --conversation <recorded-id> --model <model-from-recorded-run> --mode plan -
 
 - Unlike `--print`, this presents actual tool confirmation menus. `--prompt-interactive` is
   also available as `-i`; do not combine it with the stream-json print helper.
+- The first interactive launch in a folder AGY does not trust yet shows a workspace-trust prompt
+  before any turn (re-verified with CLI 1.5.25 on 2026-12-06). Accepting it adds the folder to
+  `trustedWorkspaces` in the global settings, a persistent change: the owner answers it, never
+  the delegating agent. Print mode did not show this prompt. Once past it, the status bar shows
+  the mode, the model and the remaining quota.
+- For approvals away from the terminal, `--remote-control` connects the session to the web and
+  mobile Remote Control, and `agy remote-control start|status|stop` manages the machine's
+  daemon (`start` registers it). Documented by `agy --help` in 1.5.25; not exercised here, since
+  registering the daemon is the owner's decision.
 - After a previous denial, obtain a normal scoped grant before continuing access. The
   interactive tool-confirmation path can present the pending request for that decision; do
   not route around it through shell networking or another client.

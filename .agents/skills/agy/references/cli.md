@@ -31,6 +31,41 @@ Recheck `agy --help` and `agy models` when flags or models differ; this is not a
   in" result may be a filesystem denial. Use the host's approved execution mechanism; do not read
   credentials yourself or conclude the account is logged out.
 - Pass an explicit log path in private scratch space. Do not commit local account diagnostics.
+- `-p` takes the next token as its prompt, so put it last:
+  `agy --model <id> --output-format json -p "<prompt>"`. With `agy -p --model <id> ...`, the
+  string `--model` becomes the prompt.
+- In Git Bash (MSYS), a leading `/` argument is rewritten into a Windows path, so `agy -p "/usage"`
+  becomes an ordinary model turn about a missing file. Use `agy usage`, PowerShell, or
+  `MSYS_NO_PATHCONV=1`. The same applies to any slash command passed as an argument.
+- `--mode auto` was refused on the owner's account in 1.5.25 ("not available for this account";
+  the run continued in the default mode). Read the warning on `stderr` rather than assuming it.
+
+## Terminal execution and the sandbox
+
+Verified on Windows with CLI **1.5.25** on 2026-12-06, print mode, `gemini-4-hydrogen-low`, in a
+throwaway workspace that was a subfolder of a checkout. The init event's `permission_mode` gives
+the effective `toolPermission`; record it with each run.
+
+| Setting                                                         | Observed                                                                                                                                                          |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `proceed-in-sandbox`, `enableTerminalSandbox: true`             | `run_command` ran without a prompt: `git --version`, `cmd /c echo`, `cargo --version`, `node --version`.                                                          |
+| Session-only `--settings` with `toolPermission: request-review` | `permission_mode: request-review` in the init event; a harmless `cmd /c echo` still ran without a prompt. Which commands it holds for review was not established. |
+| Writes                                                          | Inside the workspace: allowed. Outside (`..\file`): access denied, exit 1.                                                                                        |
+| Reads outside the workspace                                     | Denied, including other files of the same checkout.                                                                                                               |
+| Network                                                         | `git ls-remote https://…` failed (`schannel: the revocation status is unknown`).                                                                                  |
+| User-profile shims                                              | `pnpm` (a PowerShell shim under `%APPDATA%\npm`) was denied.                                                                                                      |
+
+Every command also printed a harmless PowerShell `InitializeDefaultDrives` warning in its output.
+A sandbox denial appears inside the command output and the turn continues; it is not a tool
+permission denial. Host or user instructions can still make the model decline a state-changing
+command (one `cargo new` request in this test was declined that way); that is a policy stop,
+neither a sandbox nor a permission denial.
+
+Consequences for briefs: print mode can run sandboxed commands, but not the repository checks
+that need network, files outside the workspace or `pnpm`. The
+[headless rule](../SKILL.md#headless-lessons) that the caller runs commands and checks is
+unchanged. `--sandbox` and `--settings` are session-only; never edit the global `toolPermission`
+to make a run work.
 
 The helper sends one NDJSON user event to stdin, terminated by a newline:
 
@@ -108,7 +143,7 @@ recovery, without relaunching the review cohort.
 | Observation                                                            | Next action                                                                                                                                                                                                                                      |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Nonzero exit / authentication or launch error                          | Inspect retained diagnostics; correct the demonstrated cause before retrying.                                                                                                                                                                    |
-| Headless permission auto-denied                                        | Stop dependent access. Use the [interactive permission workflow](permissions-and-browser.md) to obtain a scoped grant, or authorized caller-collected snapshots. Do not repeat a denied request in print mode without a permission-state change. |
+| Headless tool call denied (not a sandbox denial in command output)     | Stop dependent access. Use the [interactive permission workflow](permissions-and-browser.md) to obtain a scoped grant, or authorized caller-collected snapshots. Do not repeat a denied request in print mode without a permission-state change. |
 | Truncated output / no final result                                     | Treat as incomplete even if some text looks like an answer. Retain raw events and use the recorded conversation ID only after inspecting its state.                                                                                              |
 | Completed report invents file paths or cannot cite the supplied source | Verify inputs and request a bounded correction with exact source context; do not treat it as an applied implementation.                                                                                                                          |
 | Invalid generated diff                                                 | Keep the original answer; request corrected context or integrate reviewed edits explicitly. Preserve attribution and rerun checks.                                                                                                               |

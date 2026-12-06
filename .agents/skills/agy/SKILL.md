@@ -17,6 +17,9 @@ structured reads, or the interactive `/usage` (`/quota`) panel in an attached TU
 [verified provider collection procedure](../quota-check/references/providers.md). The JSON
 slash-command run uses zero model turns/tokens and returns exact `remaining_fraction` and UTC
 `reset_time` for every group (including the separate `Gemini 4 Argon` bucket on Pro plans).
+CLI 1.5.25 also prints the same table with `agy usage`, without a model turn. In Git Bash, pass
+`MSYS_NO_PATHCONV=1` or use `agy usage`: MSYS rewrites `/usage` into a path, which costs a model
+turn ([cli.md](references/cli.md#invocation)).
 `agy models` and a model response's token `usage` are not remaining quota. Check at session start,
 before expensive delegations, at major work boundaries and before a new tranche, without
 launching a model turn just for usage. Reserve tests, integration and handoff capacity.
@@ -75,6 +78,15 @@ reviews and direct small corrections are described there.
   denial; never fall back to pasting partial file excerpts for implementation, which causes
   invented types and fields. No terminal commands or MCP in headless assignments (including
   read-only reviews); the caller runs checks.
+- **Print mode is not tool-free:** the rule above is policy, not a CLI limit. With the
+  `proceed-in-sandbox` permission, a print run executes sandboxed terminal commands without a
+  prompt; the sandbox blocks network, writes and reads outside the workspace, and user-profile
+  shims such as `pnpm`. State in the brief that the agent runs no commands, and check the
+  `run_command` events in `events.ndjson` rather than trusting the brief. Record the init event's
+  `permission_mode`. See [Terminal execution](references/cli.md#terminal-execution-and-the-sandbox).
+- **Commands inside AGY need the interactive path:** when a delegated task must run commands
+  beyond the sandbox, use an attached `--prompt-interactive` session, where each request shows a
+  normal confirmation, per [permissions-and-browser.md](references/permissions-and-browser.md).
 - **Review triage:** verify every concrete finding against code/tests; fix confirmed defects and
   dismiss each unconfirmed finding in one line. Model reading is not runtime evidence.
 
